@@ -1,5 +1,5 @@
 
-function Navbar({ role, page, setPage, logout }) {
+function Navbar({ role, page, setPage, logout, unreadMessages = 0 }) {
   return (
     <header className="navbar">
 
@@ -40,15 +40,21 @@ function Navbar({ role, page, setPage, logout }) {
             >
               Mes réservations
             </button>
-
           </>
         )}
 
+        {/* MESSAGES + NOTIFICATION */}
         <button
           className={page === "messages" ? "active" : ""}
           onClick={() => setPage("messages")}
         >
           Messages
+
+          {unreadMessages > 0 && (
+            <span className="notification-badge">
+              {unreadMessages > 99 ? "99+" : unreadMessages}
+            </span>
+          )}
         </button>
 
         <button
@@ -63,7 +69,6 @@ function Navbar({ role, page, setPage, logout }) {
         </button>
 
       </nav>
-
     </header>
   );
 }

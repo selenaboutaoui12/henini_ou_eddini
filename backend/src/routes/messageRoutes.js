@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -19,7 +20,6 @@ const checkConversationAccess = async (tripId, userId) => {
     return null;
   }
 
-  // Le conducteur a accès à ses propres trajets
   if (trip.driverId.toString() === userId) {
     return {
       trip,
@@ -27,7 +27,6 @@ const checkConversationAccess = async (tripId, userId) => {
     };
   }
 
-  // Vérifier si le passager possède une réservation
   const reservation = await Reservation.findOne({
     tripId: trip._id,
     passengerId: userId
@@ -44,7 +43,7 @@ const checkConversationAccess = async (tripId, userId) => {
 };
 
 // ==========================================
-// 1. AFFICHER MES CONVERSATIONS
+// 1. MES CONVERSATIONS + MESSAGES NON LUS
 // ==========================================
 
 router.get("/conversations", authMiddleware, async (req, res) => {
@@ -52,10 +51,7 @@ router.get("/conversations", authMiddleware, async (req, res) => {
     const userId = req.user.id;
     let conversations = [];
 
-    // ======================================
     // CAS CONDUCTEUR
-    // ======================================
-
     if (req.user.role === "conducteur") {
       const trips = await Trip.find({
         driverId: userId
@@ -87,21 +83,26 @@ router.get("/conversations", authMiddleware, async (req, res) => {
             ]
           }).sort({ createdAt: -1 });
 
+          const unreadCount = await Message.countDocuments({
+            tripId: trip._id,
+            senderId: passenger._id,
+            receiverId: userId,
+            isRead: false
+          });
+
           conversations.push({
             trip,
             otherUserId: passenger._id,
             otherUserName:
               `${passenger.firstName} ${passenger.lastName}`,
-            lastMessage
+            lastMessage,
+            unreadCount
           });
         }
       }
     }
 
-    // ======================================
     // CAS PASSAGER
-    // ======================================
-
     else if (req.user.role === "passager") {
       const reservations = await Reservation.find({
         passengerId: userId
@@ -136,17 +137,25 @@ router.get("/conversations", authMiddleware, async (req, res) => {
           ]
         }).sort({ createdAt: -1 });
 
+        const unreadCount = await Message.countDocuments({
+          tripId: trip._id,
+          senderId: driver._id,
+          receiverId: userId,
+          isRead: false
+        });
+
         conversations.push({
           trip,
           otherUserId: driver._id,
           otherUserName:
             `${driver.firstName} ${driver.lastName}`,
-          lastMessage
+          lastMessage,
+          unreadCount
         });
       }
     }
 
-    // Trier par date du dernier message
+    // TRIER LES CONVERSATIONS
     conversations.sort((a, b) => {
       const dateA = a.lastMessage
         ? new Date(a.lastMessage.createdAt)
@@ -171,7 +180,8 @@ router.get("/conversations", authMiddleware, async (req, res) => {
 });
 
 // ==========================================
-// 2. AFFICHER LES MESSAGES D'UNE CONVERSATION
+// 2. AFFICHER LES MESSAGES
+// + MARQUER LES MESSAGES RECUS COMME LUS
 // ==========================================
 
 router.get("/:tripId", authMiddleware, async (req, res) => {
@@ -184,7 +194,6 @@ router.get("/:tripId", authMiddleware, async (req, res) => {
       });
     }
 
-    // Vérifier l'accès au trajet
     const access = await checkConversationAccess(
       req.params.tripId,
       req.user.id
@@ -198,7 +207,6 @@ router.get("/:tripId", authMiddleware, async (req, res) => {
 
     const trip = access.trip;
 
-    // Vérifier que l'autre utilisateur est bien lié au trajet
     let allowed = false;
 
     if (access.isDriver) {
@@ -218,7 +226,20 @@ router.get("/:tripId", authMiddleware, async (req, res) => {
       });
     }
 
-    // Récupérer uniquement les messages entre ces deux utilisateurs
+    // MARQUER COMME LUS LES MESSAGES RECUS
+    await Message.updateMany(
+      {
+        tripId: trip._id,
+        senderId: otherUserId,
+        receiverId: req.user.id,
+        isRead: false
+      },
+      {
+        isRead: true
+      }
+    );
+
+    // RECUPERER LES MESSAGES
     const messages = await Message.find({
       tripId: trip._id,
       $or: [
@@ -258,7 +279,6 @@ router.post("/:tripId", authMiddleware, async (req, res) => {
       });
     }
 
-    // Vérifier l'accès à la conversation
     const access = await checkConversationAccess(
       req.params.tripId,
       req.user.id
@@ -274,7 +294,6 @@ router.post("/:tripId", authMiddleware, async (req, res) => {
 
     let receiverId;
 
-    // Si c'est le conducteur qui envoie
     if (access.isDriver) {
       const reservation = await Reservation.findOne({
         tripId: trip._id,
@@ -288,14 +307,10 @@ router.post("/:tripId", authMiddleware, async (req, res) => {
       }
 
       receiverId = reservation.passengerId;
-    }
-
-    // Si c'est le passager qui envoie
-    else {
+    } else {
       receiverId = trip.driverId;
     }
 
-    // Récupérer l'expéditeur
     const sender = await User.findById(req.user.id);
 
     if (!sender) {
@@ -304,13 +319,13 @@ router.post("/:tripId", authMiddleware, async (req, res) => {
       });
     }
 
-    // Enregistrer le message dans MongoDB
     const message = await Message.create({
       tripId: trip._id,
       senderId: sender._id,
       receiverId,
       senderName: `${sender.firstName} ${sender.lastName}`,
-      content: content.trim()
+      content: content.trim(),
+      isRead: false
     });
 
     res.status(201).json({

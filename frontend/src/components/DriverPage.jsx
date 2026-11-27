@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 
 function DriverPage({ trips, setTrips, userName }) {
@@ -13,6 +14,7 @@ function DriverPage({ trips, setTrips, userName }) {
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState("");
 
   // Réservations
   const [reservations, setReservations] = useState([]);
@@ -20,7 +22,7 @@ function DriverPage({ trips, setTrips, userName }) {
   const [reservationsError, setReservationsError] = useState("");
 
   // ======================================
-  // RECUPERER LES RESERVATIONS DU CONDUCTEUR
+  // RECUPERER LES RESERVATIONS
   // ======================================
 
   useEffect(() => {
@@ -62,6 +64,12 @@ function DriverPage({ trips, setTrips, userName }) {
   // ======================================
 
   function getTripStatus(trip) {
+    // Utiliser le statut enregistré dans MongoDB
+    if (trip.status) {
+      return trip.status;
+    }
+
+    // Pour les anciens trajets
     const today = new Date();
 
     const currentDate =
@@ -96,6 +104,62 @@ function DriverPage({ trips, setTrips, userName }) {
     if (status === "ongoing") return "En cours";
 
     return "À venir";
+  }
+
+  // ======================================
+  // CHANGER LE STATUT DU TRAJET
+  // ======================================
+
+  async function changeTripStatus(tripId, newStatus) {
+    setErrorMessage("");
+    setSuccessMessage("");
+    setStatusLoading(tripId);
+
+    const token = localStorage.getItem("token");
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/trips/${tripId}/status`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            status: newStatus
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Erreur lors du changement de statut."
+        );
+      }
+
+      // Mettre à jour le trajet dans React
+      setTrips((previousTrips) =>
+        previousTrips.map((trip) =>
+          (trip.id || trip._id) === tripId
+            ? {
+                ...trip,
+                status: data.trip.status
+              }
+            : trip
+        )
+      );
+
+      setSuccessMessage(data.message);
+
+    } catch (error) {
+      console.error(error);
+      setErrorMessage(error.message);
+    } finally {
+      setStatusLoading("");
+    }
   }
 
   // ======================================
@@ -145,10 +209,10 @@ function DriverPage({ trips, setTrips, userName }) {
         );
       }
 
-      // Ajouter le trajet enregistré à la liste
       const savedTrip = {
         ...data.trip,
-        id: data.trip._id
+        id: data.trip._id,
+        status: data.trip.status || "upcoming"
       };
 
       setTrips((previousTrips) => [
@@ -178,7 +242,7 @@ function DriverPage({ trips, setTrips, userName }) {
   }
 
   // ======================================
-  // TRAJETS DU CONDUCTEUR CONNECTE
+  // TRAJETS DU CONDUCTEUR
   // ======================================
 
   const myTrips = trips.filter(
@@ -216,16 +280,32 @@ function DriverPage({ trips, setTrips, userName }) {
   ).length;
 
   // ======================================
-  // RECUPERER LES RESERVATIONS D'UN TRAJET
+  // RESERVATIONS D'UN TRAJET
   // ======================================
 
   function getTripReservations(trip) {
+    const tripId = trip.id || trip._id;
+
     return reservations.filter(
       (reservation) =>
         reservation.tripId &&
-        reservation.tripId._id === trip.id
+        (reservation.tripId._id || reservation.tripId) === tripId
     );
   }
+
+  // ======================================
+  // NOMBRE DE RESERVATIONS CONFIRMEES
+  // ======================================
+
+  function getConfirmedReservations(tripReservations) {
+    return tripReservations.filter(
+      (reservation) => reservation.status === "confirmée"
+    );
+  }
+
+  // ======================================
+  // AFFICHAGE
+  // ======================================
 
   return (
     <div className="driver-page">
@@ -267,7 +347,7 @@ function DriverPage({ trips, setTrips, userName }) {
       {/* MESSAGE D'ERREUR */}
 
       {errorMessage && (
-        <div className="success-message">
+        <div className="error-message">
           <p>{errorMessage}</p>
 
           <button onClick={() => setErrorMessage("")}>
@@ -529,18 +609,29 @@ function DriverPage({ trips, setTrips, userName }) {
           ) : (
 
             filteredTrips.map((trip) => {
+              const tripId = trip.id || trip._id;
               const status = getTripStatus(trip);
 
-              // Réservations du trajet
               const tripReservations = getTripReservations(trip);
+              const confirmedReservations =
+                getConfirmedReservations(tripReservations);
+
+              const confirmedCount = confirmedReservations.length;
+              const remainingPlaces = Number(trip.places) || 0;
+              const totalPlaces = confirmedCount + remainingPlaces;
+
+              const percentage =
+                totalPlaces > 0
+                  ? (confirmedCount / totalPlaces) * 100
+                  : 0;
 
               return (
                 <div
                   className="published-trip-card"
-                  key={trip.id}
+                  key={tripId}
                 >
 
-                  {/* EN-TETE DU TRAJET */}
+                  {/* EN-TETE */}
 
                   <div className="published-trip-top">
 
@@ -553,6 +644,36 @@ function DriverPage({ trips, setTrips, userName }) {
                     </span>
 
                   </div>
+
+                  {/* BOUTONS DE STATUT */}
+
+                  {status === "upcoming" && (
+                    <button
+                      className="start-trip-button"
+                      disabled={statusLoading === tripId}
+                      onClick={() =>
+                        changeTripStatus(tripId, "ongoing")
+                      }
+                    >
+                      {statusLoading === tripId
+                        ? "Démarrage..."
+                        : "Démarrer le trajet"}
+                    </button>
+                  )}
+
+                  {status === "ongoing" && (
+                    <button
+                      className="finish-trip-button"
+                      disabled={statusLoading === tripId}
+                      onClick={() =>
+                        changeTripStatus(tripId, "finished")
+                      }
+                    >
+                      {statusLoading === tripId
+                        ? "Terminaison..."
+                        : "Terminer le trajet"}
+                    </button>
+                  )}
 
                   {/* ITINERAIRE */}
 
@@ -589,10 +710,6 @@ function DriverPage({ trips, setTrips, userName }) {
                     Voiture : {trip.car || "Non précisée"}
                   </div>
 
-                  <div className="published-car">
-                    Places disponibles : {trip.places}
-                  </div>
-
                   {/* POINTS RELAIS */}
 
                   {trip.relays && trip.relays.length > 0 && (
@@ -619,10 +736,37 @@ function DriverPage({ trips, setTrips, userName }) {
                     <div className="trip-reservations-heading">
                       <h3>Passagers réservés</h3>
 
-                      <span className="trip-number">
-                        {tripReservations.length}
+                      <span className="reservation-count">
+                        {confirmedCount} / {totalPlaces}
                       </span>
                     </div>
+
+                    {/* BARRE DE PROGRESSION */}
+
+                    <div className="reservation-progress-container">
+
+                      <div className="reservation-progress-bar">
+                        <div
+                          className="reservation-progress-fill"
+                          style={{
+                            width: `${percentage}%`
+                          }}
+                        ></div>
+                      </div>
+
+                      <p>
+                        {confirmedCount} passager
+                        {confirmedCount > 1 ? "s" : ""} réservé
+                        {confirmedCount > 1 ? "s" : ""}
+                        {" · "}
+                        {remainingPlaces} place
+                        {remainingPlaces > 1 ? "s" : ""} restante
+                        {remainingPlaces > 1 ? "s" : ""}
+                      </p>
+
+                    </div>
+
+                    {/* LISTE DES PASSAGERS */}
 
                     {reservationsLoading ? (
 
@@ -636,7 +780,7 @@ function DriverPage({ trips, setTrips, userName }) {
                         {reservationsError}
                       </p>
 
-                    ) : tripReservations.length === 0 ? (
+                    ) : confirmedCount === 0 ? (
 
                       <p className="reservations-info">
                         Aucun passager n'a encore réservé ce trajet.
@@ -646,26 +790,22 @@ function DriverPage({ trips, setTrips, userName }) {
 
                       <div className="passenger-list">
 
-                        {tripReservations.map((reservation) => (
+                        {confirmedReservations.map((reservation) => (
 
                           <div
                             className="passenger-reservation"
                             key={reservation._id}
                           >
 
-                          
-
                             <div className="passenger-details">
-
                               <strong>
                                 {reservation.passengerName}
                               </strong>
 
-            
-
+                              <span>
+                                Réservation confirmée
+                              </span>
                             </div>
-
-                         
 
                           </div>
 

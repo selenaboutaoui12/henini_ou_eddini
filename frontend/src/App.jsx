@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 
 // Importation des pages
@@ -63,6 +64,9 @@ function App() {
   const [activeOtherUserName, setActiveOtherUserName] = useState("");
 
   const [loadingConversations, setLoadingConversations] = useState(false);
+
+  // Nombre de messages non lus
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   // ==========================================
   // RECUPERER LES TRAJETS
@@ -130,11 +134,15 @@ function App() {
   }
 
   // ==========================================
-  // RECUPERER LES CONVERSATIONS DE MONGODB
+  // RECUPERER LES CONVERSATIONS
+  // + CALCULER LES MESSAGES NON LUS
   // ==========================================
 
-  async function fetchConversations() {
-    setLoadingConversations(true);
+  async function fetchConversations(silent = false) {
+    // En mode normal, afficher le chargement
+    if (!silent) {
+      setLoadingConversations(true);
+    }
 
     try {
       const token = localStorage.getItem("token");
@@ -153,18 +161,45 @@ function App() {
       if (!response.ok) {
         console.error(data.message);
         setConversations([]);
+        setUnreadMessages(0);
         return;
       }
 
+      // Mettre à jour les conversations
       setConversations(data);
+
+      // Calculer le nombre total de messages non lus
+      const totalUnread = data.reduce((total, conversation) => {
+        return total + Number(conversation.unreadCount || 0);
+      }, 0);
+
+      setUnreadMessages(totalUnread);
 
     } catch (error) {
       console.error("Erreur récupération conversations :", error);
-      setConversations([]);
     } finally {
-      setLoadingConversations(false);
+      if (!silent) {
+        setLoadingConversations(false);
+      }
     }
   }
+
+  // ==========================================
+  // ACTUALISER LES NOTIFICATIONS AUTOMATIQUEMENT
+  // ==========================================
+
+  useEffect(() => {
+    if (role === "") {
+      return;
+    }
+
+    // Vérifier les nouveaux messages toutes les 2 secondes
+    const interval = setInterval(() => {
+      fetchConversations(true);
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [role]);
 
   // ==========================================
   // OUVRIR UNE CONVERSATION
@@ -222,6 +257,8 @@ function App() {
     setHistory([]);
 
     setConversations([]);
+    setUnreadMessages(0);
+
     setActiveOtherUserId("");
     setActiveOtherUserName("");
   }
@@ -287,6 +324,9 @@ function App() {
       // Actualiser les trajets
       await fetchTrips();
 
+      // Actualiser les conversations
+      await fetchConversations();
+
     } catch (error) {
       console.error(error);
       alert("Erreur de connexion au serveur.");
@@ -313,6 +353,8 @@ function App() {
         otherUserName={activeOtherUserName}
         goBack={() => {
           setPage("messages");
+
+          // Actualiser les conversations en revenant du chat
           fetchConversations();
         }}
       />
@@ -341,6 +383,7 @@ function App() {
           }
         }}
         logout={logout}
+        unreadMessages={unreadMessages}
       />
 
       {/* ====================================== */}
@@ -549,6 +592,13 @@ function App() {
 
                   <h3>
                     {conversation.otherUserName}
+
+                    {/* BADGE DE CONVERSATION */}
+                    {conversation.unreadCount > 0 && (
+                      <span className="notification-badge">
+                        {conversation.unreadCount}
+                      </span>
+                    )}
                   </h3>
 
                   <p>

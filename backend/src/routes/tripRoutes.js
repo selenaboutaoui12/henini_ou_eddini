@@ -71,13 +71,15 @@ router.post("/", authMiddleware, async (req, res) => {
       time,
       places: Number(places),
       relays: relays || [],
-      car: car || ""
+      car: car || "",
+      status: "upcoming"
     });
 
     res.status(201).json({
       message: "Trajet publié avec succès.",
       trip
     });
+
   } catch (error) {
     console.error(error);
 
@@ -111,6 +113,13 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
       });
     }
 
+    // Bloquer les trajets démarrés ou terminés
+    if (trip.status !== "upcoming") {
+      return res.status(400).json({
+        message: "Ce trajet n'est plus disponible pour les réservations."
+      });
+    }
+
     // Empêcher de réserver son propre trajet
     if (trip.driverId.toString() === req.user.id) {
       return res.status(403).json({
@@ -124,7 +133,7 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
       passengerId: req.user.id
     });
 
-    // Bloquer uniquement si la réservation est confirmée
+    // Bloquer uniquement si réservation déjà confirmée
     if (
       existingReservation &&
       existingReservation.status === "confirmée"
@@ -134,10 +143,12 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
       });
     }
 
-    // Retirer une place uniquement si elle est disponible
+    // Retirer une place uniquement si le trajet
+    // est encore à venir et possède des places
     const updatedTrip = await Trip.findOneAndUpdate(
       {
         _id: trip._id,
+        status: "upcoming",
         places: { $gt: 0 }
       },
       {
@@ -150,11 +161,10 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
 
     if (!updatedTrip) {
       return res.status(400).json({
-        message: "Désolé, il ne reste plus de places disponibles."
+        message: "Ce trajet n'est plus disponible ou il n'y a plus de places."
       });
     }
 
-    // Une place a bien été retirée
     placeDecremented = true;
 
     // Récupérer le passager
@@ -168,7 +178,7 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
 
     let reservation;
 
-    // Si une réservation annulée existe déjà, la réactiver
+    // Réactiver une ancienne réservation annulée
     if (existingReservation) {
       existingReservation.status = "confirmée";
       existingReservation.passengerName =
@@ -178,7 +188,7 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
 
       reservation = existingReservation;
     } else {
-      // Sinon, créer une nouvelle réservation
+      // Créer une nouvelle réservation
       reservation = await Reservation.create({
         tripId: trip._id,
         passengerId: user._id,
@@ -186,7 +196,7 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
       });
     }
 
-    // La réservation a réussi donc on ne restaure pas la place
+    // La réservation a réussi
     placeDecremented = false;
 
     res.status(201).json({
@@ -198,7 +208,7 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
   } catch (error) {
     console.error(error);
 
-    // Restaurer la place si la réservation a échoué
+    // Restaurer la place en cas d'erreur
     if (placeDecremented) {
       try {
         await Trip.findByIdAndUpdate(req.params.id, {
@@ -212,7 +222,6 @@ router.post("/:id/reserve", authMiddleware, async (req, res) => {
       }
     }
 
-    // Erreur de réservation déjà existante
     if (error.code === 11000) {
       return res.status(400).json({
         message: "Vous avez déjà réservé ce trajet."
@@ -238,7 +247,23 @@ router.post("/:id/cancel", authMiddleware, async (req, res) => {
       });
     }
 
-    // Chercher la réservation confirmée du passager
+    // Vérifier le trajet
+    const trip = await Trip.findById(req.params.id);
+
+    if (!trip) {
+      return res.status(404).json({
+        message: "Trajet introuvable."
+      });
+    }
+
+    // Bloquer l'annulation après le départ
+    if (trip.status !== "upcoming") {
+      return res.status(400).json({
+        message: "Vous ne pouvez plus annuler cette réservation car le trajet a démarré."
+      });
+    }
+
+    // Chercher la réservation confirmée
     const reservation = await Reservation.findOne({
       tripId: req.params.id,
       passengerId: req.user.id,
@@ -255,8 +280,8 @@ router.post("/:id/cancel", authMiddleware, async (req, res) => {
     reservation.status = "annulée";
     await reservation.save();
 
-    // Remettre une place dans le trajet
-    const trip = await Trip.findByIdAndUpdate(
+    // Remettre une place
+    const updatedTrip = await Trip.findByIdAndUpdate(
       req.params.id,
       {
         $inc: { places: 1 }
@@ -269,7 +294,7 @@ router.post("/:id/cancel", authMiddleware, async (req, res) => {
     res.status(200).json({
       message: "Réservation annulée avec succès.",
       reservation,
-      trip
+      trip: updatedTrip
     });
 
   } catch (error) {
@@ -300,6 +325,7 @@ router.get("/my-reservations", authMiddleware, async (req, res) => {
       .sort({ createdAt: -1 });
 
     res.status(200).json(reservations);
+
   } catch (error) {
     console.error(error);
 
@@ -336,11 +362,86 @@ router.get("/driver-reservations", authMiddleware, async (req, res) => {
       .sort({ createdAt: -1 });
 
     res.status(200).json(reservations);
+
   } catch (error) {
     console.error(error);
 
     res.status(500).json({
       message: "Erreur lors de la récupération des réservations."
+    });
+  }
+});
+
+// ==========================================
+// 7. CHANGER LE STATUT DU TRAJET
+// ==========================================
+
+router.patch("/:id/status", authMiddleware, async (req, res) => {
+  try {
+    // Vérifier le rôle
+    if (req.user.role !== "conducteur") {
+      return res.status(403).json({
+        message: "Seuls les conducteurs peuvent modifier le statut."
+      });
+    }
+
+    const { status } = req.body;
+
+    // Vérifier le statut demandé
+    if (!["ongoing", "finished"].includes(status)) {
+      return res.status(400).json({
+        message: "Statut invalide."
+      });
+    }
+
+    // Chercher le trajet
+    const trip = await Trip.findById(req.params.id);
+
+    if (!trip) {
+      return res.status(404).json({
+        message: "Trajet introuvable."
+      });
+    }
+
+    // Vérifier que le conducteur est propriétaire
+    if (trip.driverId.toString() !== req.user.id) {
+      return res.status(403).json({
+        message: "Vous ne pouvez pas modifier ce trajet."
+      });
+    }
+
+    // Démarrer uniquement un trajet à venir
+    if (status === "ongoing" && trip.status !== "upcoming") {
+      return res.status(400).json({
+        message: "Ce trajet ne peut pas être démarré."
+      });
+    }
+
+    // Terminer uniquement un trajet en cours
+    if (status === "finished" && trip.status !== "ongoing") {
+      return res.status(400).json({
+        message: "Ce trajet doit d'abord être démarré."
+      });
+    }
+
+    // Changer le statut
+    trip.status = status;
+
+    await trip.save();
+
+    res.status(200).json({
+      message:
+        status === "ongoing"
+          ? "Le trajet a démarré."
+          : "Le trajet est terminé.",
+      trip
+    });
+
+  } catch (error) {
+    console.error(error);
+
+    res.status(500).json({
+      message: "Erreur lors du changement de statut."
     });
   }
 });

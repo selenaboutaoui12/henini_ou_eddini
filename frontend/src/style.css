@@ -2838,3 +2838,192 @@ button.primary-button {
     opacity: 0;
   }
 }
+/* Bouton Messages */
+.message-button {
+  position: relative;
+}
+
+/* Badge notification */
+.notification-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+
+  margin-left: 7px;
+
+  background-color: #e5484d;
+  color: white;
+
+  border-radius: 50px;
+
+  font-size: 12px;
+  font-weight: bold;
+}
+
+
+.notification-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: 7px;
+
+  background-color: #e5484d;
+  color: white;
+
+  border-radius: 50px;
+
+  font-size: 12px;
+  font-weight: bold;
+}
+/* ===========================
+   BOUTONS DE GESTION DU TRAJET
+=========================== */
+
+.start-trip-button {
+  width: 100%;
+  margin: 15px 0;
+  padding: 13px;
+  border: none;
+  border-radius: 12px;
+  background: #e5f0df;
+  color: #385d3c;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.start-trip-button:hover {
+  background: #d2e5ca;
+}
+
+.start-trip-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.finish-trip-button {
+  width: 100%;
+  margin: 15px 0;
+  padding: 13px;
+  border: none;
+  border-radius: 12px;
+  background: #542748;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.finish-trip-button:hover {
+  background: #70405f;
+}
+
+.finish-trip-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* ===========================
+   COMPTEUR DES RESERVATIONS
+=========================== */
+
+.trip-reservations-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.reservation-count {
+  min-width: 48px;
+  padding: 8px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 12px;
+  background: #ead6e3;
+  color: #542748;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* Barre de progression */
+
+.reservation-progress-container {
+  margin-bottom: 18px;
+}
+
+.reservation-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: #f0e4ec;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.reservation-progress-fill {
+  height: 100%;
+  background: #754c68;
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.reservation-progress-container p {
+  margin-top: 9px;
+  font-size: 13px;
+  color: #947b8d;
+}
+
+/* Passagers */
+
+.passenger-reservation {
+  padding: 13px 15px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  background: #f7edf3;
+}
+
+.passenger-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.passenger-details strong {
+  color: #542748;
+}
+
+.passenger-details span {
+  font-size: 12px;
+  color: #8b7185;
+}
+
+/* Erreur */
+
+.error-message {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  background: #fbe8e8;
+  color: #963d3d;
+  border-radius: 12px;
+}
+
+.error-message button {
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  cursor: pointer;
+}
