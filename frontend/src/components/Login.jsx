@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import API_URL from "../api";S
+import API_URL from "../api";
 
 function Login({ onLogin }) {
   const [showLogin, setShowLogin] = useState(false);
