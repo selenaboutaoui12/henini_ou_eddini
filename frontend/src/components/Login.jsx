@@ -83,7 +83,7 @@ function Login({ onLogin }) {
 
       // Connexion de l'utilisateur
       const loginResponse = await fetch(
-        "${API_URL}/api/auth/login",
+        `${API_URL}/api/auth/login`,
         {
           method: "POST",
           headers: {
