@@ -116,7 +116,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "${API_URL}/api/trips/my-reservations",
+        '${API_URL}/api/trips/my-reservations',
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -148,7 +148,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "${API_URL}/api/messages/conversations",
+        `${API_URL}/api/messages/conversations`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
