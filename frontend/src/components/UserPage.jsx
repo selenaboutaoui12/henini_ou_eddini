@@ -1,5 +1,6 @@
 
 import { useState, useRef } from "react";
+import API_URL from "../api";
 
 function UserPage({ trips, setTrips, onAccept }) {
   const [departure, setDeparture] = useState("");
@@ -74,7 +75,7 @@ function UserPage({ trips, setTrips, onAccept }) {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        `http://localhost:5000/api/trips/${currentTrip.id}/reserve`,
+        `${API_URL}/api/trips/${currentTrip.id}/reserve`,
         {
           method: "POST",
           headers: {

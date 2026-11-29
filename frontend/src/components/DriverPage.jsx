@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import API_URL from "../api";
 
 function DriverPage({ trips, setTrips, userName, view = "default" }) {
   const [departure, setDeparture] = useState("");
@@ -36,7 +37,7 @@ function DriverPage({ trips, setTrips, userName, view = "default" }) {
         const token = localStorage.getItem("token");
 
         const response = await fetch(
-          "http://localhost:5000/api/trips/driver-reservations",
+          "${API_URL}/api/trips/driver-reservations",
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -122,7 +123,7 @@ function DriverPage({ trips, setTrips, userName, view = "default" }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/trips/${tripId}/status`,
+        `${API_URL}/api/trips/${tripId}/status`,
         {
           method: "PATCH",
           headers: {
@@ -191,7 +192,7 @@ function DriverPage({ trips, setTrips, userName, view = "default" }) {
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/trips",
+        `${API_URL}/api/trips`,
         {
           method: "POST",
           headers: {

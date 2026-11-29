@@ -1,5 +1,6 @@
 
 import { useState } from "react";
+import API_URL from "../api";S
 
 function Login({ onLogin }) {
   const [showLogin, setShowLogin] = useState(false);
@@ -57,7 +58,7 @@ function Login({ onLogin }) {
       // Si l'utilisateur crée un compte
       if (showSignup) {
         const registerResponse = await fetch(
-          "http://localhost:5000/api/auth/register",
+          `${API_URL}/api/auth/register`,
           {
             method: "POST",
             headers: {
@@ -82,7 +83,7 @@ function Login({ onLogin }) {
 
       // Connexion de l'utilisateur
       const loginResponse = await fetch(
-        "http://localhost:5000/api/auth/login",
+        "${API_URL}/api/auth/login",
         {
           method: "POST",
           headers: {

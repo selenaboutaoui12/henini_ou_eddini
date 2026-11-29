@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import API_URL from "./api";
 
 // Importation des pages
 import Login from "./components/Login";
@@ -77,7 +78,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "http://localhost:5000/api/trips",
+        "/api/trips",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -115,7 +116,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "http://localhost:5000/api/trips/my-reservations",
+        "${API_URL}/api/trips/my-reservations",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -147,7 +148,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "http://localhost:5000/api/messages/conversations",
+        "${API_URL}/api/messages/conversations",
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -296,7 +297,7 @@ function App() {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        `http://localhost:5000/api/trips/${tripId}/cancel`,
+        `${API_URL}/api/trips/${tripId}/cancel`,
         {
           method: "POST",
           headers: {

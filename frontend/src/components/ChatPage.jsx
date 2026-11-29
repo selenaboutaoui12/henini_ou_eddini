@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import API_URL from "../api";
 
 function ChatPage({ trip, goBack, otherUserId, otherUserName }) {
   const [message, setMessage] = useState("");
@@ -50,7 +51,7 @@ function ChatPage({ trip, goBack, otherUserId, otherUserName }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/messages/${trip._id}?otherUserId=${receiverId}`,
+        `${API_URL}/api/messages/${trip._id}?otherUserId=${receiverId}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -123,7 +124,7 @@ function ChatPage({ trip, goBack, otherUserId, otherUserName }) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/messages/${trip._id}`,
+        `${API_URL}/api/messages/${trip._id}`,
         {
           method: "POST",
 
