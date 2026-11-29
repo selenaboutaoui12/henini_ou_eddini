@@ -37,7 +37,7 @@ function DriverPage({ trips, setTrips, userName, view = "default" }) {
         const token = localStorage.getItem("token");
 
         const response = await fetch(
-          "${API_URL}/api/trips/driver-reservations",
+          '${API_URL}/api/trips/driver-reservations',
           {
             headers: {
               Authorization: `Bearer ${token}`
