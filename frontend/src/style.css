@@ -3027,3 +3027,22 @@ button.primary-button {
   font-size: 20px;
   cursor: pointer;
 }
+
+/* Pages conducteur avec une seule section */
+
+.driver-layout.publish,
+.driver-layout.trips {
+  grid-template-columns: 1fr;
+}
+
+/* Garder une largeur confortable pour le formulaire */
+.driver-layout.publish .publish-card {
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+/* Mes trajets utilise toute la largeur */
+.driver-layout.trips .published-trips-section {
+  width: 100%;
+}

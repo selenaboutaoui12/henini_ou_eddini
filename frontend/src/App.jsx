@@ -139,7 +139,6 @@ function App() {
   // ==========================================
 
   async function fetchConversations(silent = false) {
-    // En mode normal, afficher le chargement
     if (!silent) {
       setLoadingConversations(true);
     }
@@ -165,10 +164,8 @@ function App() {
         return;
       }
 
-      // Mettre à jour les conversations
       setConversations(data);
 
-      // Calculer le nombre total de messages non lus
       const totalUnread = data.reduce((total, conversation) => {
         return total + Number(conversation.unreadCount || 0);
       }, 0);
@@ -193,7 +190,6 @@ function App() {
       return;
     }
 
-    // Vérifier les nouveaux messages toutes les 2 secondes
     const interval = setInterval(() => {
       fetchConversations(true);
     }, 2000);
@@ -275,7 +271,6 @@ function App() {
       trip,
     ]);
 
-    // Récupérer l'identifiant du conducteur
     const driverId =
       typeof trip.driverId === "object"
         ? trip.driverId?._id
@@ -318,13 +313,8 @@ function App() {
         return;
       }
 
-      // Actualiser les réservations
       await fetchReservations();
-
-      // Actualiser les trajets
       await fetchTrips();
-
-      // Actualiser les conversations
       await fetchConversations();
 
     } catch (error) {
@@ -353,8 +343,6 @@ function App() {
         otherUserName={activeOtherUserName}
         goBack={() => {
           setPage("messages");
-
-          // Actualiser les conversations en revenant du chat
           fetchConversations();
         }}
       />
@@ -364,15 +352,21 @@ function App() {
   return (
     <div className="app">
 
-      {/* ====================================== */}
       {/* NAVBAR */}
-      {/* ====================================== */}
 
       <Navbar
         role={role}
-        page={page}
+
+        // Pour que Publier reste actif dans la navbar
+        page={page === "publish" ? "home" : page}
+
         setPage={(newPage) => {
-          setPage(newPage);
+          // Le bouton Publier ouvre uniquement le formulaire
+          if (role === "driver" && newPage === "home") {
+            setPage("publish");
+          } else {
+            setPage(newPage);
+          }
 
           if (newPage === "reservations") {
             fetchReservations();
@@ -382,12 +376,13 @@ function App() {
             fetchConversations();
           }
         }}
+
         logout={logout}
         unreadMessages={unreadMessages}
       />
 
       {/* ====================================== */}
-      {/* PAGE CONDUCTEUR */}
+      {/* CONDUCTEUR : PAGE PAR DEFAUT */}
       {/* ====================================== */}
 
       {role === "driver" && page === "home" && (
@@ -395,6 +390,33 @@ function App() {
           trips={trips}
           setTrips={setTrips}
           userName={userName}
+          view="default"
+        />
+      )}
+
+      {/* ====================================== */}
+      {/* CONDUCTEUR : PUBLIER */}
+      {/* ====================================== */}
+
+      {role === "driver" && page === "publish" && (
+        <DriverPage
+          trips={trips}
+          setTrips={setTrips}
+          userName={userName}
+          view="publish"
+        />
+      )}
+
+      {/* ====================================== */}
+      {/* CONDUCTEUR : MES TRAJETS */}
+      {/* ====================================== */}
+
+      {role === "driver" && page === "trips" && (
+        <DriverPage
+          trips={trips}
+          setTrips={setTrips}
+          userName={userName}
+          view="trips"
         />
       )}
 
@@ -419,18 +441,6 @@ function App() {
           role={role}
           userName={userName}
           trips={trips}
-        />
-      )}
-
-      {/* ====================================== */}
-      {/* MES TRAJETS CONDUCTEUR */}
-      {/* ====================================== */}
-
-      {page === "trips" && role === "driver" && (
-        <DriverPage
-          trips={trips}
-          setTrips={setTrips}
-          userName={userName}
         />
       )}
 
@@ -593,7 +603,6 @@ function App() {
                   <h3>
                     {conversation.otherUserName}
 
-                    {/* BADGE DE CONVERSATION */}
                     {conversation.unreadCount > 0 && (
                       <span className="notification-badge">
                         {conversation.unreadCount}

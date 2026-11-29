@@ -1,7 +1,7 @@
 
 import { useState, useEffect } from "react";
 
-function DriverPage({ trips, setTrips, userName }) {
+function DriverPage({ trips, setTrips, userName, view = "default" }) {
   const [departure, setDeparture] = useState("");
   const [destination, setDestination] = useState("");
   const [date, setDate] = useState("");
@@ -26,6 +26,11 @@ function DriverPage({ trips, setTrips, userName }) {
   // ======================================
 
   useEffect(() => {
+    if (view === "publish") {
+      setReservationsLoading(false);
+      return;
+    }
+
     async function fetchReservations() {
       try {
         const token = localStorage.getItem("token");
@@ -57,19 +62,17 @@ function DriverPage({ trips, setTrips, userName }) {
     }
 
     fetchReservations();
-  }, []);
+  }, [view]);
 
   // ======================================
   // STATUT DU TRAJET
   // ======================================
 
   function getTripStatus(trip) {
-    // Utiliser le statut enregistré dans MongoDB
     if (trip.status) {
       return trip.status;
     }
 
-    // Pour les anciens trajets
     const today = new Date();
 
     const currentDate =
@@ -140,7 +143,6 @@ function DriverPage({ trips, setTrips, userName }) {
         );
       }
 
-      // Mettre à jour le trajet dans React
       setTrips((previousTrips) =>
         previousTrips.map((trip) =>
           (trip.id || trip._id) === tripId
@@ -153,7 +155,6 @@ function DriverPage({ trips, setTrips, userName }) {
       );
 
       setSuccessMessage(data.message);
-
     } catch (error) {
       console.error(error);
       setErrorMessage(error.message);
@@ -232,7 +233,6 @@ function DriverPage({ trips, setTrips, userName }) {
       setSuccessMessage(
         "Ton trajet a été publié avec succès !"
       );
-
     } catch (error) {
       console.error(error);
       setErrorMessage(error.message);
@@ -249,24 +249,41 @@ function DriverPage({ trips, setTrips, userName }) {
     (trip) => trip.driver === userName
   );
 
-  const filteredTrips = myTrips.filter((trip) => {
-    const status = getTripStatus(trip);
+  // Trajets à venir
+  const upcomingTrips = myTrips.filter(
+    (trip) => getTripStatus(trip) === "upcoming"
+  );
 
-    if (selectedTab === "upcoming") {
-      return status === "upcoming";
-    }
+  // Sur la page par défaut : trajets à venir uniquement
+  // Sur Mes trajets : filtrage de tous les trajets
+  const filteredTrips =
+    view === "trips"
+      ? myTrips.filter((trip) => {
+          const status = getTripStatus(trip);
 
-    if (selectedTab === "ongoing") {
-      return status === "ongoing";
-    }
+          if (selectedTab === "upcoming") {
+            return status === "upcoming";
+          }
 
-    if (selectedTab === "finished") {
-      return status === "finished";
-    }
+          if (selectedTab === "ongoing") {
+            return status === "ongoing";
+          }
 
-    return true;
-  });
+          if (selectedTab === "finished") {
+            return status === "finished";
+          }
 
+          return true;
+        })
+      : upcomingTrips;
+
+  // Nombre affiché
+  const displayedTripCount =
+    view === "trips"
+      ? filteredTrips.length
+      : upcomingTrips.length;
+
+  // Compteurs des filtres
   const upcomingCount = myTrips.filter(
     (trip) => getTripStatus(trip) === "upcoming"
   ).length;
@@ -321,7 +338,11 @@ function DriverPage({ trips, setTrips, userName }) {
           <h1>Bonjour {userName} !</h1>
 
           <p>
-            Partage ton trajet et aide quelqu'un à rejoindre sa destination.
+            {view === "publish"
+              ? "Propose un nouveau trajet gratuitement."
+              : view === "trips"
+              ? "Retrouve tous tes trajets."
+              : "Partage ton trajet et aide quelqu'un à rejoindre sa destination."}
           </p>
         </div>
 
@@ -356,474 +377,494 @@ function DriverPage({ trips, setTrips, userName }) {
         </div>
       )}
 
-      <div className="driver-layout">
+      <div className={`driver-layout ${view}`}>
 
+        {/* ====================================== */}
         {/* FORMULAIRE */}
+        {/* ====================================== */}
 
-        <section className="publish-card">
+        {view !== "trips" && (
+          <section className="publish-card">
 
-          <div className="card-heading">
-            <div className="heading-icon">
-              ＋
-            </div>
-
-            <div>
-              <h2>Proposer un trajet</h2>
-
-              <p>
-                Remplis les informations de ton déplacement.
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={publishTrip} className="publish-form">
-
-            {/* ITINERAIRE */}
-
-            <div className="form-section">
-              <h3>Itinéraire</h3>
-
-              <div className="form-field">
-                <label>Lieu de départ</label>
-
-                <input
-                  type="text"
-                  placeholder="Ex : IFAG Alger"
-                  value={departure}
-                  onChange={(e) => setDeparture(e.target.value)}
-                  required
-                />
+            <div className="card-heading">
+              <div className="heading-icon">
+                ＋
               </div>
-
-              <div className="form-field">
-                <label>Destination</label>
-
-                <input
-                  type="text"
-                  placeholder="Ex : Alger Centre"
-                  value={destination}
-                  onChange={(e) => setDestination(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="form-field">
-                <label>Points relais</label>
-
-                <input
-                  type="text"
-                  placeholder="Ben Aknoun, El Biar..."
-                  value={relays}
-                  onChange={(e) => setRelays(e.target.value)}
-                />
-
-                <small>
-                  Tu peux ajouter plusieurs points séparés par des virgules.
-                </small>
-              </div>
-            </div>
-
-            {/* DATE ET HEURE */}
-
-            <div className="form-section">
-              <h3>Date et heure</h3>
-
-              <div className="driver-form-row">
-                <div className="form-field">
-                  <label>Date du trajet</label>
-
-                  <input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                    min={new Date().toLocaleDateString("en-CA")}
-                    required
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label>Heure de départ</label>
-
-                  <input
-                    type="time"
-                    value={time}
-                    onChange={(e) => setTime(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* VEHICULE */}
-
-            <div className="form-section">
-              <h3>Informations du véhicule</h3>
-
-              <div className="form-field">
-                <label>Voiture</label>
-
-                <input
-                  type="text"
-                  placeholder="Ex : Renault Clio"
-                  value={car}
-                  onChange={(e) => setCar(e.target.value)}
-                />
-              </div>
-
-              <div className="form-field">
-                <label>Places disponibles</label>
-
-                <input
-                  type="number"
-                  min="1"
-                  max="8"
-                  placeholder="Nombre de places"
-                  value={places}
-                  onChange={(e) => setPlaces(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            {/* GRATUIT */}
-
-            <div className="free-notice">
-              <span className="free-notice-icon">
-                ♡
-              </span>
 
               <div>
-                <strong>Un trajet gratuit</strong>
+                <h2>Proposer un trajet</h2>
 
                 <p>
-                  Aucun paiement n'est demandé aux passagers.
+                  Remplis les informations de ton déplacement.
                 </p>
               </div>
             </div>
 
-            <button
-              type="submit"
-              className="publish-button"
-              disabled={loading}
-            >
-              {loading
-                ? "Publication en cours..."
-                : "Publier mon trajet"}
-            </button>
+            <form onSubmit={publishTrip} className="publish-form">
 
-          </form>
-        </section>
+              {/* ITINERAIRE */}
 
-        {/* MES TRAJETS */}
+              <div className="form-section">
+                <h3>Itinéraire</h3>
 
-        <section className="published-trips-section">
+                <div className="form-field">
+                  <label>Lieu de départ</label>
 
-          <div className="published-heading">
-            <h2>Mes trajets</h2>
+                  <input
+                    type="text"
+                    placeholder="Ex : IFAG Alger"
+                    value={departure}
+                    onChange={(e) => setDeparture(e.target.value)}
+                    required
+                  />
+                </div>
 
-            <span className="trip-number">
-              {myTrips.length}
-            </span>
-          </div>
+                <div className="form-field">
+                  <label>Destination</label>
 
-          <p className="published-subtitle">
-            Retrouve tous les trajets que tu as partagés.
-          </p>
+                  <input
+                    type="text"
+                    placeholder="Ex : Alger Centre"
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                    required
+                  />
+                </div>
 
-          {/* FILTRES */}
+                <div className="form-field">
+                  <label>Points relais</label>
 
-          <div className="trip-tabs">
+                  <input
+                    type="text"
+                    placeholder="Ben Aknoun, El Biar..."
+                    value={relays}
+                    onChange={(e) => setRelays(e.target.value)}
+                  />
 
-            <button
-              className={
-                selectedTab === "all"
-                  ? "trip-tab active"
-                  : "trip-tab"
-              }
-              onClick={() => setSelectedTab("all")}
-            >
-              Tous ({myTrips.length})
-            </button>
-
-            <button
-              className={
-                selectedTab === "upcoming"
-                  ? "trip-tab active"
-                  : "trip-tab"
-              }
-              onClick={() => setSelectedTab("upcoming")}
-            >
-              À venir ({upcomingCount})
-            </button>
-
-            <button
-              className={
-                selectedTab === "ongoing"
-                  ? "trip-tab active"
-                  : "trip-tab"
-              }
-              onClick={() => setSelectedTab("ongoing")}
-            >
-              En cours ({ongoingCount})
-            </button>
-
-            <button
-              className={
-                selectedTab === "finished"
-                  ? "trip-tab active"
-                  : "trip-tab"
-              }
-              onClick={() => setSelectedTab("finished")}
-            >
-              Terminés ({finishedCount})
-            </button>
-
-          </div>
-
-          {/* AUCUN TRAJET */}
-
-          {filteredTrips.length === 0 ? (
-
-            <div className="driver-empty-card">
-              <div className="empty-decoration">
-                ⌁
+                  <small>
+                    Tu peux ajouter plusieurs points séparés par des virgules.
+                  </small>
+                </div>
               </div>
 
-              <h3>
-                {selectedTab === "finished"
-                  ? "Aucun trajet terminé"
-                  : selectedTab === "ongoing"
-                  ? "Aucun trajet en cours"
-                  : selectedTab === "upcoming"
-                  ? "Aucun trajet à venir"
-                  : "Aucun trajet publié"}
-              </h3>
+              {/* DATE ET HEURE */}
 
-              <p>
-                {selectedTab === "all"
-                  ? "Ton premier trajet apparaîtra ici après sa publication."
-                  : "Tu retrouveras tes trajets ici lorsqu'ils correspondront à cette catégorie."}
-              </p>
+              <div className="form-section">
+                <h3>Date et heure</h3>
+
+                <div className="driver-form-row">
+                  <div className="form-field">
+                    <label>Date du trajet</label>
+
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      min={new Date().toLocaleDateString("en-CA")}
+                      required
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label>Heure de départ</label>
+
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* VEHICULE */}
+
+              <div className="form-section">
+                <h3>Informations du véhicule</h3>
+
+                <div className="form-field">
+                  <label>Voiture</label>
+
+                  <input
+                    type="text"
+                    placeholder="Ex : Renault Clio"
+                    value={car}
+                    onChange={(e) => setCar(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label>Places disponibles</label>
+
+                  <input
+                    type="number"
+                    min="1"
+                    max="8"
+                    placeholder="Nombre de places"
+                    value={places}
+                    onChange={(e) => setPlaces(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* GRATUIT */}
+
+              <div className="free-notice">
+                <span className="free-notice-icon">
+                  ♡
+                </span>
+
+                <div>
+                  <strong>Un trajet gratuit</strong>
+
+                  <p>
+                    Aucun paiement n'est demandé aux passagers.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="publish-button"
+                disabled={loading}
+              >
+                {loading
+                  ? "Publication en cours..."
+                  : "Publier mon trajet"}
+              </button>
+
+            </form>
+          </section>
+        )}
+
+        {/* ====================================== */}
+        {/* MES TRAJETS */}
+        {/* ====================================== */}
+
+        {view !== "publish" && (
+          <section className="published-trips-section">
+
+            <div className="published-heading">
+              <h2>
+                {view === "trips"
+                  ? "Mes trajets"
+                  : "Mes trajets à venir"}
+              </h2>
+
+              <span className="trip-number">
+                {displayedTripCount}
+              </span>
             </div>
 
-          ) : (
+            <p className="published-subtitle">
+              {view === "trips"
+                ? "Retrouve tous les trajets que tu as partagés."
+                : "Retrouve les trajets que tu as prévus."}
+            </p>
 
-            filteredTrips.map((trip) => {
-              const tripId = trip.id || trip._id;
-              const status = getTripStatus(trip);
+            {/* FILTRES UNIQUEMENT SUR MES TRAJETS */}
 
-              const tripReservations = getTripReservations(trip);
-              const confirmedReservations =
-                getConfirmedReservations(tripReservations);
+            {view === "trips" && (
+              <div className="trip-tabs">
 
-              const confirmedCount = confirmedReservations.length;
-              const remainingPlaces = Number(trip.places) || 0;
-              const totalPlaces = confirmedCount + remainingPlaces;
-
-              const percentage =
-                totalPlaces > 0
-                  ? (confirmedCount / totalPlaces) * 100
-                  : 0;
-
-              return (
-                <div
-                  className="published-trip-card"
-                  key={tripId}
+                <button
+                  className={
+                    selectedTab === "all"
+                      ? "trip-tab active"
+                      : "trip-tab"
+                  }
+                  onClick={() => setSelectedTab("all")}
                 >
+                  Tous ({myTrips.length})
+                </button>
 
-                  {/* EN-TETE */}
+                <button
+                  className={
+                    selectedTab === "upcoming"
+                      ? "trip-tab active"
+                      : "trip-tab"
+                  }
+                  onClick={() => setSelectedTab("upcoming")}
+                >
+                  À venir ({upcomingCount})
+                </button>
 
-                  <div className="published-trip-top">
+                <button
+                  className={
+                    selectedTab === "ongoing"
+                      ? "trip-tab active"
+                      : "trip-tab"
+                  }
+                  onClick={() => setSelectedTab("ongoing")}
+                >
+                  En cours ({ongoingCount})
+                </button>
 
-                    <span className="published-free-badge">
-                      Trajet gratuit
-                    </span>
+                <button
+                  className={
+                    selectedTab === "finished"
+                      ? "trip-tab active"
+                      : "trip-tab"
+                  }
+                  onClick={() => setSelectedTab("finished")}
+                >
+                  Terminés ({finishedCount})
+                </button>
 
-                    <span className={`trip-status ${status}`}>
-                      {getStatusText(status)}
-                    </span>
+              </div>
+            )}
 
-                  </div>
+            {/* AUCUN TRAJET */}
 
-                  {/* BOUTONS DE STATUT */}
+            {filteredTrips.length === 0 ? (
 
-                  {status === "upcoming" && (
-                    <button
-                      className="start-trip-button"
-                      disabled={statusLoading === tripId}
-                      onClick={() =>
-                        changeTripStatus(tripId, "ongoing")
-                      }
-                    >
-                      {statusLoading === tripId
-                        ? "Démarrage..."
-                        : "Démarrer le trajet"}
-                    </button>
-                  )}
+              <div className="driver-empty-card">
+                <div className="empty-decoration">
+                  ⌁
+                </div>
 
-                  {status === "ongoing" && (
-                    <button
-                      className="finish-trip-button"
-                      disabled={statusLoading === tripId}
-                      onClick={() =>
-                        changeTripStatus(tripId, "finished")
-                      }
-                    >
-                      {statusLoading === tripId
-                        ? "Terminaison..."
-                        : "Terminer le trajet"}
-                    </button>
-                  )}
+                <h3>
+                  {view !== "trips"
+                    ? "Aucun trajet à venir"
+                    : selectedTab === "finished"
+                    ? "Aucun trajet terminé"
+                    : selectedTab === "ongoing"
+                    ? "Aucun trajet en cours"
+                    : selectedTab === "upcoming"
+                    ? "Aucun trajet à venir"
+                    : "Aucun trajet publié"}
+                </h3>
 
-                  {/* ITINERAIRE */}
+                <p>
+                  {view !== "trips"
+                    ? "Tes prochains trajets apparaîtront ici après leur publication."
+                    : selectedTab === "all"
+                    ? "Tes trajets apparaîtront ici après leur publication."
+                    : "Tu retrouveras tes trajets ici lorsqu'ils correspondront à cette catégorie."}
+                </p>
+              </div>
 
-                  <div className="published-route">
+            ) : (
 
-                    <div className="published-route-point">
-                      <span className="published-dot"></span>
+              filteredTrips.map((trip) => {
+                const tripId = trip.id || trip._id;
+                const status = getTripStatus(trip);
 
-                      <div>
-                        <small>Départ</small>
-                        <strong>{trip.departure}</strong>
-                      </div>
-                    </div>
+                const tripReservations = getTripReservations(trip);
+                const confirmedReservations =
+                  getConfirmedReservations(tripReservations);
 
-                    <div className="published-route-point">
-                      <span className="published-dot destination-dot"></span>
+                const confirmedCount = confirmedReservations.length;
+                const remainingPlaces = Number(trip.places) || 0;
+                const totalPlaces = confirmedCount + remainingPlaces;
 
-                      <div>
-                        <small>Destination</small>
-                        <strong>{trip.destination}</strong>
-                      </div>
-                    </div>
+                const percentage =
+                  totalPlaces > 0
+                    ? (confirmedCount / totalPlaces) * 100
+                    : 0;
 
-                  </div>
+                return (
+                  <div
+                    className="published-trip-card"
+                    key={tripId}
+                  >
 
-                  {/* DETAILS */}
+                    {/* EN-TETE */}
 
-                  <div className="published-trip-details">
-                    <span>◷ {trip.date}</span>
-                    <span>◴ {trip.time}</span>
-                  </div>
+                    <div className="published-trip-top">
 
-                  <div className="published-car">
-                    Voiture : {trip.car || "Non précisée"}
-                  </div>
-
-                  {/* POINTS RELAIS */}
-
-                  {trip.relays && trip.relays.length > 0 && (
-                    <div className="published-relays">
-                      <small>Points relais</small>
-
-                      <div>
-                        {trip.relays.map((relay, index) => (
-                          <span
-                            className="relay-chip"
-                            key={index}
-                          >
-                            {relay}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* RESERVATIONS */}
-
-                  <div className="trip-reservations">
-
-                    <div className="trip-reservations-heading">
-                      <h3>Passagers réservés</h3>
-
-                      <span className="reservation-count">
-                        {confirmedCount} / {totalPlaces}
+                      <span className="published-free-badge">
+                        Trajet gratuit
                       </span>
-                    </div>
 
-                    {/* BARRE DE PROGRESSION */}
-
-                    <div className="reservation-progress-container">
-
-                      <div className="reservation-progress-bar">
-                        <div
-                          className="reservation-progress-fill"
-                          style={{
-                            width: `${percentage}%`
-                          }}
-                        ></div>
-                      </div>
-
-                      <p>
-                        {confirmedCount} passager
-                        {confirmedCount > 1 ? "s" : ""} réservé
-                        {confirmedCount > 1 ? "s" : ""}
-                        {" · "}
-                        {remainingPlaces} place
-                        {remainingPlaces > 1 ? "s" : ""} restante
-                        {remainingPlaces > 1 ? "s" : ""}
-                      </p>
+                      <span className={`trip-status ${status}`}>
+                        {getStatusText(status)}
+                      </span>
 
                     </div>
 
-                    {/* LISTE DES PASSAGERS */}
+                    {/* BOUTONS DE STATUT */}
 
-                    {reservationsLoading ? (
-
-                      <p className="reservations-info">
-                        Chargement des réservations...
-                      </p>
-
-                    ) : reservationsError ? (
-
-                      <p className="reservations-info">
-                        {reservationsError}
-                      </p>
-
-                    ) : confirmedCount === 0 ? (
-
-                      <p className="reservations-info">
-                        Aucun passager n'a encore réservé ce trajet.
-                      </p>
-
-                    ) : (
-
-                      <div className="passenger-list">
-
-                        {confirmedReservations.map((reservation) => (
-
-                          <div
-                            className="passenger-reservation"
-                            key={reservation._id}
-                          >
-
-                            <div className="passenger-details">
-                              <strong>
-                                {reservation.passengerName}
-                              </strong>
-
-                              <span>
-                                Réservation confirmée
-                              </span>
-                            </div>
-
-                          </div>
-
-                        ))}
-
-                      </div>
-
+                    {status === "upcoming" && (
+                      <button
+                        className="start-trip-button"
+                        disabled={statusLoading === tripId}
+                        onClick={() =>
+                          changeTripStatus(tripId, "ongoing")
+                        }
+                      >
+                        {statusLoading === tripId
+                          ? "Démarrage..."
+                          : "Démarrer le trajet"}
+                      </button>
                     )}
 
+                    {status === "ongoing" && (
+                      <button
+                        className="finish-trip-button"
+                        disabled={statusLoading === tripId}
+                        onClick={() =>
+                          changeTripStatus(tripId, "finished")
+                        }
+                      >
+                        {statusLoading === tripId
+                          ? "Terminaison..."
+                          : "Terminer le trajet"}
+                      </button>
+                    )}
+
+                    {/* ITINERAIRE */}
+
+                    <div className="published-route">
+
+                      <div className="published-route-point">
+                        <span className="published-dot"></span>
+
+                        <div>
+                          <small>Départ</small>
+                          <strong>{trip.departure}</strong>
+                        </div>
+                      </div>
+
+                      <div className="published-route-point">
+                        <span className="published-dot destination-dot"></span>
+
+                        <div>
+                          <small>Destination</small>
+                          <strong>{trip.destination}</strong>
+                        </div>
+                      </div>
+
+                    </div>
+
+                    {/* DETAILS */}
+
+                    <div className="published-trip-details">
+                      <span>◷ {trip.date}</span>
+                      <span>◴ {trip.time}</span>
+                    </div>
+
+                    <div className="published-car">
+                      Voiture : {trip.car || "Non précisée"}
+                    </div>
+
+                    {/* POINTS RELAIS */}
+
+                    {trip.relays && trip.relays.length > 0 && (
+                      <div className="published-relays">
+                        <small>Points relais</small>
+
+                        <div>
+                          {trip.relays.map((relay, index) => (
+                            <span
+                              className="relay-chip"
+                              key={index}
+                            >
+                              {relay}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* RESERVATIONS */}
+
+                    <div className="trip-reservations">
+
+                      <div className="trip-reservations-heading">
+                        <h3>Passagers réservés</h3>
+
+                        <span className="reservation-count">
+                          {confirmedCount} / {totalPlaces}
+                        </span>
+                      </div>
+
+                      {/* BARRE DE PROGRESSION */}
+
+                      <div className="reservation-progress-container">
+
+                        <div className="reservation-progress-bar">
+                          <div
+                            className="reservation-progress-fill"
+                            style={{
+                              width: `${percentage}%`
+                            }}
+                          ></div>
+                        </div>
+
+                        <p>
+                          {confirmedCount} passager
+                          {confirmedCount > 1 ? "s" : ""} réservé
+                          {confirmedCount > 1 ? "s" : ""}
+                          {" · "}
+                          {remainingPlaces} place
+                          {remainingPlaces > 1 ? "s" : ""} restante
+                          {remainingPlaces > 1 ? "s" : ""}
+                        </p>
+
+                      </div>
+
+                      {/* LISTE DES PASSAGERS */}
+
+                      {reservationsLoading ? (
+
+                        <p className="reservations-info">
+                          Chargement des réservations...
+                        </p>
+
+                      ) : reservationsError ? (
+
+                        <p className="reservations-info">
+                          {reservationsError}
+                        </p>
+
+                      ) : confirmedCount === 0 ? (
+
+                        <p className="reservations-info">
+                          Aucun passager n'a encore réservé ce trajet.
+                        </p>
+
+                      ) : (
+
+                        <div className="passenger-list">
+
+                          {confirmedReservations.map((reservation) => (
+
+                            <div
+                              className="passenger-reservation"
+                              key={reservation._id}
+                            >
+
+                              <div className="passenger-details">
+                                <strong>
+                                  {reservation.passengerName}
+                                </strong>
+
+                                <span>
+                                  Réservation confirmée
+                                </span>
+                              </div>
+
+                            </div>
+
+                          ))}
+
+                        </div>
+
+                      )}
+
+                    </div>
+
                   </div>
+                );
+              })
 
-                </div>
-              );
-            })
+            )}
 
-          )}
-
-        </section>
+          </section>
+        )}
 
       </div>
 
