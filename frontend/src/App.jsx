@@ -11,9 +11,8 @@ import ChatPage from "./components/ChatPage";
 import ProfilePage from "./components/ProfilePage";
 
 function App() {
-  // ==========================================
+
   // UTILISATEUR CONNECTE
-  // ==========================================
 
   const [role, setRole] = useState(() => {
     const savedUser = localStorage.getItem("user");
@@ -38,47 +37,32 @@ function App() {
     return "";
   });
 
-  // ==========================================
   // TRAJETS
-  // ==========================================
 
   const [trips, setTrips] = useState([]);
-
   const [acceptedTrip, setAcceptedTrip] = useState(null);
 
-  // ==========================================
   // HISTORIQUE ET RESERVATIONS
-  // ==========================================
 
   const [history, setHistory] = useState([]);
-
   const [reservations, setReservations] = useState([]);
 
-  // ==========================================
   // MESSAGES
-  // ==========================================
 
   const [conversations, setConversations] = useState([]);
-
   const [activeOtherUserId, setActiveOtherUserId] = useState("");
-
   const [activeOtherUserName, setActiveOtherUserName] = useState("");
-
   const [loadingConversations, setLoadingConversations] = useState(false);
-
-  // Nombre de messages non lus
   const [unreadMessages, setUnreadMessages] = useState(0);
 
-  // ==========================================
-  // RECUPERER LES TRAJETS
-  // ==========================================
+  // RECUPERER LES TRAJETS DEPUIS LE BACKEND
 
   async function fetchTrips() {
     try {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        "/api/trips",
+        `${API_URL}/api/trips`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -88,14 +72,23 @@ function App() {
 
       const data = await response.json();
 
-      if (response.ok) {
-        setTrips(
-          data.map((trip) => ({
-            ...trip,
-            id: trip._id,
-          }))
-        );
+      if (!response.ok) {
+        console.error("Erreur récupération trajets :", data.message);
+        return;
       }
+
+      if (!Array.isArray(data)) {
+        console.error("Les données reçues ne sont pas une liste de trajets.");
+        return;
+      }
+
+      setTrips(
+        data.map((trip) => ({
+          ...trip,
+          id: trip._id || trip.id,
+        }))
+      );
+
     } catch (error) {
       console.error("Erreur récupération trajets :", error);
     }
@@ -107,16 +100,14 @@ function App() {
     }
   }, [role]);
 
-  // ==========================================
   // RECUPERER MES RESERVATIONS
-  // ==========================================
 
   async function fetchReservations() {
     try {
       const token = localStorage.getItem("token");
 
       const response = await fetch(
-        '${API_URL}/api/trips/my-reservations',
+        `${API_URL}/api/trips/my-reservations`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -126,18 +117,19 @@ function App() {
 
       const data = await response.json();
 
-      if (response.ok) {
-        setReservations(data);
+      if (!response.ok) {
+        console.error("Erreur réservations :", data.message);
+        return;
       }
+
+      setReservations(data);
+
     } catch (error) {
       console.error("Erreur récupération réservations :", error);
     }
   }
 
-  // ==========================================
-  // RECUPERER LES CONVERSATIONS
-  // + CALCULER LES MESSAGES NON LUS
-  // ==========================================
+  // RECUPERER LES CONVERSATIONS ET LES MESSAGES NON LUS
 
   async function fetchConversations(silent = false) {
     if (!silent) {
@@ -182,14 +174,10 @@ function App() {
     }
   }
 
-  // ==========================================
   // ACTUALISER LES NOTIFICATIONS AUTOMATIQUEMENT
-  // ==========================================
 
   useEffect(() => {
-    if (role === "") {
-      return;
-    }
+    if (role === "") return;
 
     const interval = setInterval(() => {
       fetchConversations(true);
@@ -198,9 +186,7 @@ function App() {
     return () => clearInterval(interval);
   }, [role]);
 
-  // ==========================================
   // OUVRIR UNE CONVERSATION
-  // ==========================================
 
   function openConversation(conversation) {
     const trip = conversation.trip;
@@ -212,12 +198,10 @@ function App() {
 
     setAcceptedTrip({
       ...trip,
-      id: trip._id,
+      id: trip._id || trip.id,
     });
 
-    setActiveOtherUserId(
-      String(conversation.otherUserId)
-    );
+    setActiveOtherUserId(String(conversation.otherUserId));
 
     setActiveOtherUserName(
       conversation.otherUserName || "Utilisateur"
@@ -226,9 +210,7 @@ function App() {
     setPage("chat");
   }
 
-  // ==========================================
   // CONNEXION
-  // ==========================================
 
   function login(type, name) {
     setRole(type);
@@ -236,9 +218,7 @@ function App() {
     setPage("home");
   }
 
-  // ==========================================
   // DECONNEXION
-  // ==========================================
 
   function logout() {
     localStorage.removeItem("token");
@@ -260,9 +240,7 @@ function App() {
     setActiveOtherUserName("");
   }
 
-  // ==========================================
-  // ACCEPTER / OUVRIR UN TRAJET
-  // ==========================================
+  // ACCEPTER UN TRAJET ET OUVRIR LE CHAT
 
   function acceptTrip(trip) {
     setAcceptedTrip(trip);
@@ -288,9 +266,7 @@ function App() {
     setPage("chat");
   }
 
-  // ==========================================
   // ANNULER UNE RESERVATION
-  // ==========================================
 
   async function cancelReservation(tripId) {
     try {
@@ -324,17 +300,13 @@ function App() {
     }
   }
 
-  // ==========================================
   // SI AUCUN COMPTE N'EST CONNECTE
-  // ==========================================
 
   if (role === "") {
     return <Login onLogin={login} />;
   }
 
-  // ==========================================
   // AFFICHER LE CHAT
-  // ==========================================
 
   if (page === "chat" && acceptedTrip) {
     return (
@@ -357,12 +329,8 @@ function App() {
 
       <Navbar
         role={role}
-
-        // Pour que Publier reste actif dans la navbar
         page={page === "publish" ? "home" : page}
-
         setPage={(newPage) => {
-          // Le bouton Publier ouvre uniquement le formulaire
           if (role === "driver" && newPage === "home") {
             setPage("publish");
           } else {
@@ -377,14 +345,11 @@ function App() {
             fetchConversations();
           }
         }}
-
         logout={logout}
         unreadMessages={unreadMessages}
       />
 
-      {/* ====================================== */}
       {/* CONDUCTEUR : PAGE PAR DEFAUT */}
-      {/* ====================================== */}
 
       {role === "driver" && page === "home" && (
         <DriverPage
@@ -395,9 +360,7 @@ function App() {
         />
       )}
 
-      {/* ====================================== */}
       {/* CONDUCTEUR : PUBLIER */}
-      {/* ====================================== */}
 
       {role === "driver" && page === "publish" && (
         <DriverPage
@@ -408,9 +371,7 @@ function App() {
         />
       )}
 
-      {/* ====================================== */}
       {/* CONDUCTEUR : MES TRAJETS */}
-      {/* ====================================== */}
 
       {role === "driver" && page === "trips" && (
         <DriverPage
@@ -421,9 +382,7 @@ function App() {
         />
       )}
 
-      {/* ====================================== */}
       {/* PAGE PASSAGER */}
-      {/* ====================================== */}
 
       {role === "user" && page === "home" && (
         <UserPage
@@ -433,9 +392,7 @@ function App() {
         />
       )}
 
-      {/* ====================================== */}
       {/* PROFIL */}
-      {/* ====================================== */}
 
       {page === "profile" && (
         <ProfilePage
@@ -445,9 +402,7 @@ function App() {
         />
       )}
 
-      {/* ====================================== */}
       {/* HISTORIQUE PASSAGER */}
-      {/* ====================================== */}
 
       {page === "history" && role === "user" && (
         <div className="page-container">
@@ -461,21 +416,17 @@ function App() {
           ) : (
             history.map((trip, index) => (
               <div className="trip-item" key={index}>
-
                 <h3>
                   {trip.departure} → {trip.destination}
                 </h3>
 
                 <p>Conducteur : {trip.driver}</p>
-
                 <p>Date : {trip.date}</p>
-
                 <p>Heure : {trip.time}</p>
 
                 <span className="free-badge">
                   Gratuit
                 </span>
-
               </div>
             ))
           )}
@@ -483,9 +434,7 @@ function App() {
         </div>
       )}
 
-      {/* ====================================== */}
       {/* MES RESERVATIONS */}
-      {/* ====================================== */}
 
       {page === "reservations" && role === "user" && (
         <div className="page-container">
@@ -498,7 +447,6 @@ function App() {
             </p>
           ) : (
             reservations.map((reservation) => (
-
               <div
                 className="trip-item"
                 key={reservation._id}
@@ -534,9 +482,7 @@ function App() {
 
                 <p>
                   Réservation effectuée le :{" "}
-                  {new Date(
-                    reservation.createdAt
-                  ).toLocaleDateString("fr-FR")}
+                  {new Date(reservation.createdAt).toLocaleDateString("fr-FR")}
                 </p>
 
                 {reservation.status === "confirmée" ? (
@@ -554,9 +500,7 @@ function App() {
                     <button
                       className="cancel-reservation-button"
                       onClick={() =>
-                        cancelReservation(
-                          reservation.tripId._id
-                        )
+                        cancelReservation(reservation.tripId._id)
                       }
                     >
                       Annuler ma réservation
@@ -570,9 +514,7 @@ function App() {
         </div>
       )}
 
-      {/* ====================================== */}
       {/* MES MESSAGES */}
-      {/* ====================================== */}
 
       {page === "messages" && (
         <div className="page-container">
@@ -588,9 +530,7 @@ function App() {
               Aucune conversation pour le moment.
             </p>
           ) : (
-
             conversations.map((conversation, index) => {
-
               const trip = conversation.trip;
 
               if (!trip) return null;
@@ -615,13 +555,8 @@ function App() {
                     {trip.departure} → {trip.destination}
                   </p>
 
-                  <p>
-                    Date : {trip.date}
-                  </p>
-
-                  <p>
-                    Heure : {trip.time}
-                  </p>
+                  <p>Date : {trip.date}</p>
+                  <p>Heure : {trip.time}</p>
 
                   {conversation.lastMessage ? (
                     <p className="conversation-last-message">
@@ -636,9 +571,7 @@ function App() {
 
                   <button
                     className="primary-button"
-                    onClick={() =>
-                      openConversation(conversation)
-                    }
+                    onClick={() => openConversation(conversation)}
                   >
                     Ouvrir la conversation
                   </button>
@@ -646,7 +579,6 @@ function App() {
                 </div>
               );
             })
-
           )}
 
         </div>
