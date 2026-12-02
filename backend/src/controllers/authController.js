@@ -9,7 +9,13 @@ const User = require("../models/User");
 
 const register = async (req, res) => {
   try {
-    const { firstName, lastName, email, password, role } = req.body;
+    const {
+      firstName,
+      lastName,
+      email,
+      password,
+      role
+    } = req.body;
 
     // VERIFIER LES CHAMPS
     if (!firstName || !lastName || !email || !password || !role) {
@@ -18,30 +24,32 @@ const register = async (req, res) => {
       });
     }
 
-    // VERIFIER L'EMAIL UNIVERSITAIRE
-    if (!email.toLowerCase().endsWith("@student.insag.net")) {
+    // EMAIL UNIVERSITAIRE
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanEmail.endsWith("@student.insag.net")) {
       return res.status(400).json({
         message: "Utilisez votre adresse email universitaire."
       });
     }
 
-    // VERIFIER LE MOT DE PASSE
-    if (password.length < 6) {
+    // MOT DE PASSE
+    if (password.length < 8) {
       return res.status(400).json({
-        message: "Le mot de passe doit contenir au moins 6 caractères."
+        message: "Le mot de passe doit contenir au moins 8 caractères."
       });
     }
 
-    // VERIFIER LE ROLE
+    // ROLE
     if (!["passager", "conducteur"].includes(role)) {
       return res.status(400).json({
         message: "Rôle invalide."
       });
     }
 
-    // VERIFIER SI L'EMAIL EXISTE
+    // EMAIL DEJA UTILISE
     const existingUser = await User.findOne({
-      email: email.toLowerCase()
+      email: cleanEmail
     });
 
     if (existingUser) {
@@ -50,19 +58,19 @@ const register = async (req, res) => {
       });
     }
 
-    // HASHER LE MOT DE PASSE
+    // CRYPTER LE MOT DE PASSE
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // CREER L'UTILISATEUR
+    // CREER LE COMPTE
     const user = await User.create({
-      firstName,
-      lastName,
-      email,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: cleanEmail,
       password: hashedPassword,
       role
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       message: "Compte créé avec succès !",
       user: {
         id: user._id,
@@ -74,9 +82,10 @@ const register = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      message: "Erreur lors de l'inscription.",
-      error: error.message
+    console.error("Erreur inscription :", error);
+
+    return res.status(500).json({
+      message: "Erreur lors de l'inscription."
     });
   }
 };
@@ -89,16 +98,14 @@ const login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // VERIFIER LES CHAMPS
     if (!email || !password) {
       return res.status(400).json({
         message: "Email et mot de passe obligatoires."
       });
     }
 
-    // RECHERCHER L'UTILISATEUR
     const user = await User.findOne({
-      email: email.toLowerCase()
+      email: email.trim().toLowerCase()
     });
 
     if (!user) {
@@ -107,7 +114,6 @@ const login = async (req, res) => {
       });
     }
 
-    // VERIFIER LE MOT DE PASSE
     const passwordMatch = await bcrypt.compare(
       password,
       user.password
@@ -119,15 +125,14 @@ const login = async (req, res) => {
       });
     }
 
-    // GENERER LE TOKEN JWT
+    // CREER LE TOKEN
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
-    // ENVOYER LA REPONSE
-    res.json({
+    return res.json({
       message: "Connexion réussie !",
       token,
       user: {
@@ -140,15 +145,16 @@ const login = async (req, res) => {
     });
 
   } catch (error) {
-    res.status(500).json({
-      message: "Erreur lors de la connexion.",
-      error: error.message
+    console.error("Erreur connexion :", error);
+
+    return res.status(500).json({
+      message: "Erreur lors de la connexion."
     });
   }
 };
 
 // ==========================================
-// EXPORTER LES FONCTIONS
+// EXPORT
 // ==========================================
 
 module.exports = {

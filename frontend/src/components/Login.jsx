@@ -55,7 +55,7 @@ function Login({ onLogin }) {
     try {
       const cleanEmail = email.trim().toLowerCase();
 
-      // Si l'utilisateur crée un compte
+      // INSCRIPTION
       if (showSignup) {
         const registerResponse = await fetch(
           `${API_URL}/api/auth/register`,
@@ -77,11 +77,13 @@ function Login({ onLogin }) {
         const registerData = await registerResponse.json();
 
         if (!registerResponse.ok) {
-          throw new Error(registerData.message || "Erreur lors de l'inscription.");
+          throw new Error(
+            registerData.message || "Erreur lors de l'inscription."
+          );
         }
       }
 
-      // Connexion de l'utilisateur
+      // CONNEXION
       const loginResponse = await fetch(
         `${API_URL}/api/auth/login`,
         {
@@ -99,10 +101,12 @@ function Login({ onLogin }) {
       const loginData = await loginResponse.json();
 
       if (!loginResponse.ok) {
-        throw new Error(loginData.message || "Erreur lors de la connexion.");
+        throw new Error(
+          loginData.message || "Erreur lors de la connexion."
+        );
       }
 
-      // Enregistrer le token
+      // ENREGISTRER LE TOKEN
       localStorage.setItem("token", loginData.token);
       localStorage.setItem("user", JSON.stringify(loginData.user));
 
@@ -110,7 +114,7 @@ function Login({ onLogin }) {
       const userRole = user.role === "conducteur" ? "driver" : "user";
       const fullName = user.firstName + " " + user.lastName;
 
-      // Entrer dans l'application
+      // ENTRER DANS L'APPLICATION
       if (onLogin) {
         onLogin(userRole, fullName);
       }
@@ -220,7 +224,7 @@ function Login({ onLogin }) {
 
             <form onSubmit={enterApp}>
 
-              {/* Nom et prénom : inscription uniquement */}
+              {/* Nom et prénom */}
               {showSignup && (
                 <>
                   <div className="auth-field">
